@@ -207,6 +207,7 @@ tr:hover td{background:var(--surface2);}
       <option value="Feriado">Feriado</option>
     </select>
     <input type="date" id="hist-data" onchange="renderHistorico()" style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 12px;color:var(--text);font-family:'Inter',sans-serif;font-size:13px;outline:none;flex:1;min-width:120px;">
+    <button onclick="renderHistorico()" title="Atualizar com as batidas mais recentes" style="background:#E8302F;border:none;border-radius:var(--radius-sm);padding:9px 16px;color:#fff;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;">↻ Atualizar</button>
   </div>
   <div class="card" style="margin-bottom:10px;">
     <div class="table-wrap">
@@ -449,7 +450,7 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
 // ── AUTO-ATUALIZACAO: sempre carrega a versao mais nova (contorna o cache do GitHub Pages) ──
-const APP_VERSION = 'v2026-09-28-18'; // muda a cada versao publicada
+const APP_VERSION = 'v2026-10-15-19'; // muda a cada versao publicada
 (async function verificarVersao(){
   try{
     if(location.search.indexOf('v=') >= 0) return; // ja veio numa URL sem cache
@@ -734,6 +735,18 @@ window.confirmPunch=async function(){
 };
 
 // ── MONITORAMENTO DIÁRIO ──
+// atualiza a tela ativa com os dados mais recentes (sem precisar trocar o mês)
+function _atualizarTelaAtiva(){
+  const ativa=document.querySelector('.view.active');
+  if(!ativa)return;
+  if(ativa.id==='view-historico' && typeof renderHistorico==='function') renderHistorico();
+  else if(ativa.id==='view-monitor' && typeof renderMonitor==='function') renderMonitor();
+  else if(ativa.id==='view-dashboard' && typeof renderDashboard==='function') renderDashboard();
+}
+document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='visible') _atualizarTelaAtiva(); });
+window.addEventListener('focus', _atualizarTelaAtiva);
+setInterval(function(){ if(document.visibilityState==='visible') _atualizarTelaAtiva(); }, 60000);
+
 window.renderMonitor=async function(){
   const today=todayStr();
   document.getElementById('monitor-cards').innerHTML='<div class="loading">Carregando...</div>';
