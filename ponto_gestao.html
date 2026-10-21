@@ -318,7 +318,7 @@ tr:hover td{background:var(--surface2);}
   <!-- COMPENSAÇÃO DE BANCO DE HORAS -->
   <div class="card">
     <div class="card-title">Compensação de Banco de Horas</div>
-    <div style="font-size:12px;color:#A0A0A0;margin-bottom:14px;">Registre um acordo de compensação. O saldo acumulado do funcionário será ajustado imediatamente e o registro fica visível para ele e para a contabilidade.</div>
+    <div style="font-size:12px;color:#A0A0A0;margin-bottom:14px;">Registre um acordo de compensação. O saldo acumulado do funcionário será ajustado imediatamente e o registro fica visível para ele e para a contabilidade. <br><br><b>Atenção:</b> para saída antecipada ou liberação, registre o ponto real do dia (o banco já conta a diferença automaticamente). Use este painel só para usar horas a favor ou creditar horas.</div>
     <div class="inp-wrap" style="margin-bottom:12px;">
       <div class="inp-label">Funcionário</div>
       <select class="sel" id="comp-func" style="margin-bottom:0;" onchange="atualizarSaldoComp()"></select>
@@ -326,21 +326,22 @@ tr:hover td{background:var(--surface2);}
     <div id="comp-saldo-info" style="display:none;background:var(--surface2);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;"></div>
     <div class="inp-wrap" style="margin-bottom:12px;">
       <div class="inp-label">Tipo de ajuste</div>
-      <select class="sel" id="comp-tipo" style="margin-bottom:0;">
-        <option value="reduzir">Reduzir saldo (funcionário usou horas a favor)</option>
-        <option value="acrescentar">Acrescentar saldo (ajuste a favor do funcionário)</option>
+      <select class="sel" id="comp-tipo" style="margin-bottom:0;" onchange="previewComp()">
+        <option value="reduzir">➖ Tirar horas do saldo (o funcionário usou horas que tinha a favor)</option>
+        <option value="acrescentar">➕ Adicionar horas ao saldo (crédito a favor do funcionário)</option>
       </select>
     </div>
     <div class="grid2" style="margin-bottom:12px;">
       <div class="inp-wrap">
-        <div class="inp-label">Horas (ex: 2.5 = 2h30)</div>
-        <input type="number" class="inp" id="comp-horas" placeholder="Ex: 2.5" min="0.25" step="0.25">
+        <div class="inp-label">Horas (ex: 2h30, 2:30 ou 2.5)</div>
+        <input type="text" class="inp" id="comp-horas" placeholder="Ex: 2h30" oninput="previewComp()">
       </div>
       <div class="inp-wrap">
         <div class="inp-label">Data do acordo</div>
         <input type="date" class="inp" id="comp-data">
       </div>
     </div>
+    <div id="comp-preview" style="display:none;background:var(--surface2);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:13px;"></div>
     <div class="inp-wrap" style="margin-bottom:12px;">
       <div class="inp-label">Observação *</div>
       <input type="text" class="inp" id="comp-obs" placeholder="Ex: Abatimento de horas devidas em agosto, acordado com o funcionário">
@@ -450,7 +451,7 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
 // ── AUTO-ATUALIZACAO: sempre carrega a versao mais nova (contorna o cache do GitHub Pages) ──
-const APP_VERSION = 'v2026-10-15-19'; // muda a cada versao publicada
+const APP_VERSION = 'v2026-10-21-20'; // muda a cada versao publicada
 (async function verificarVersao(){
   try{
     if(location.search.indexOf('v=') >= 0) return; // ja veio numa URL sem cache
@@ -1570,6 +1571,29 @@ function saldoComCompensacoes(empId, todosRegistros){
   return calcSaldoAcumulado(empId, todosRegistros) + totalCompensacoes(empId);
 }
 
+function parseHorasComp(str){
+  if(str===null||str===undefined) return 0;
+  str=(''+str).trim().toLowerCase().replace(',','.');
+  let m;
+  if((m=str.match(/^(\d+)\s*[:h]\s*(\d{1,2})$/))) return parseInt(m[1])+parseInt(m[2])/60;
+  if((m=str.match(/^(\d+)\s*h$/))) return parseInt(m[1]);
+  const d=parseFloat(str);
+  return isNaN(d)?0:d;
+}
+window.previewComp = function(){
+  const prev=document.getElementById('comp-preview');
+  if(!prev) return;
+  const atual=window._saldoCompAtual;
+  const horas=parseHorasComp(document.getElementById('comp-horas').value);
+  if(atual===undefined || !horas || horas<=0){ prev.style.display='none'; return; }
+  const tipo=document.getElementById('comp-tipo').value;
+  const min=tipo==='reduzir'?-Math.round(horas*60):Math.round(horas*60);
+  const novo=atual+min;
+  const corN=novo>0?'#22C55E':novo<0?'#E8302F':'var(--text2)';
+  const txtN=novo>0?'+'+minToHHMM(novo)+' a favor':novo<0?minToHHMM(Math.abs(novo))+' devendo':'00h00 (zerado)';
+  prev.style.display='block';
+  prev.innerHTML='Depois deste ajuste, o saldo fica: <b style="color:'+corN+';">'+txtN+'</b>';
+};
 window.atualizarSaldoComp = async function(){
   const empId = document.getElementById('comp-func').value;
   const info = document.getElementById('comp-saldo-info');
@@ -1582,12 +1606,13 @@ window.atualizarSaldoComp = async function(){
   const txt = saldo>0?'+'+minToHHMM(saldo)+' a favor':saldo<0?minToHHMM(Math.abs(saldo))+' devendo':'00h00 (zerado)';
   info.innerHTML=`Saldo atual do funcionário: <b style="color:${cor};">${txt}</b>`;
   window._saldoCompAtual = saldo;
+  previewComp();
 };
 
 window.salvarCompensacao = async function(){
   const empId = document.getElementById('comp-func').value;
   const tipo = document.getElementById('comp-tipo').value;
-  const horas = parseFloat(document.getElementById('comp-horas').value);
+  const horas = parseHorasComp(document.getElementById('comp-horas').value);
   const data = document.getElementById('comp-data').value;
   const obs = document.getElementById('comp-obs').value.trim();
   if(!empId){ showToast('Selecione o funcionário','error'); return; }
