@@ -245,6 +245,10 @@ tr:hover td{background:var(--surface2);}
       <div class="inp-label">Motivo da alteração *</div>
       <input type="text" class="inp" id="lanc-motivo" placeholder="Ex: Funcionário esqueceu de bater saída">
     </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);cursor:pointer;margin-bottom:10px;">
+      <input type="checkbox" id="lanc-periodo-unico" style="width:16px;height:16px;cursor:pointer;">
+      Período único (sem almoço, só manhã ou só tarde) — conta como completo
+    </label>
     <div id="lanc-alertas" style="margin-top:10px;"></div>
     <button class="btn" onclick="salvarLancamento()" style="margin-top:14px;">Salvar Lançamento</button>
   </div>
@@ -451,7 +455,7 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
 // ── AUTO-ATUALIZACAO: sempre carrega a versao mais nova (contorna o cache do GitHub Pages) ──
-const APP_VERSION = 'v2026-10-21-20'; // muda a cada versao publicada
+const APP_VERSION = 'v2026-10-21-22'; // muda a cada versao publicada
 (async function verificarVersao(){
   try{
     if(location.search.indexOf('v=') >= 0) return; // ja veio numa URL sem cache
@@ -857,9 +861,10 @@ window.renderHistorico=async function(){
       if(rec._compensacao)statusStr='Compensação';
       else if(isFolgaComp&&!rec.entrada)statusStr='FolgaCompensar';
       else if(!rec.entrada)statusStr=faltasBaixadasCache.has(f.id+'_'+date)?'FaltaBaixada':'Falta';
+      else if(rec._periodo_unico&&rec.saida)statusStr='PeriodoUnico';
       else if(!complete)statusStr='Incompleto';
       else statusStr='OK';
-      if(rec._editado&&!rec._compensacao)statusStr='Editado';
+      if(rec._editado&&!rec._compensacao&&statusStr!=='PeriodoUnico')statusStr='Editado';
       if(statusFilter&&statusStr!==statusFilter)return;
       if(dataFilter&&date!==dataFilter)return;
       // saldo da folga a compensar é negativo (jornada do dia)
@@ -929,6 +934,7 @@ window.renderHistorico=async function(){
     const statusBadge={
       'OK':'<span class="badge bg-green">OK</span>',
       'Incompleto':'<span class="badge bg-yellow">Incompleto</span>',
+      'PeriodoUnico':'<span class="badge" style="background:#15283d;color:#60a5fa;border:1px solid #60a5fa55;">Período único</span>',
       'Falta':'<span class="badge bg-red">Falta</span>',
       'FaltaBaixada':'<span class="badge" style="background:#2A2A2A;color:#A0A0A0;border:1px solid #3A3A3A;">Baixada</span>',
       'Editado':'<span class="badge bg-orange">✏️ Editado</span>',
@@ -1010,6 +1016,7 @@ window.salvarLancamento=async function(){
   rec._editado_por='Gestão';
   rec._editado_em=new Date().toLocaleDateString('pt-BR')+' '+nowStr();
   rec._motivo=motivo;
+  if(document.getElementById('lanc-periodo-unico')&&document.getElementById('lanc-periodo-unico').checked)rec._periodo_unico=true;
 
   // verificar inconsistências antes de salvar
   const incs=verificarInconsistencias(rec);
@@ -1044,6 +1051,7 @@ async function _executarSalvamento(empId,data,rec){
     showToast('✓ Ponto salvo com sucesso','success');
     document.getElementById('lanc-alertas').innerHTML='';
     ['lanc-entrada','lanc-saida_almoco','lanc-retorno_almoco','lanc-saida'].forEach(id=>{document.getElementById(id).value='';});
+    const _pu=document.getElementById('lanc-periodo-unico');if(_pu)_pu.checked=false;
     document.getElementById('lanc-motivo').value='';
   }catch(e){
     const msg=(e && e.message) ? e.message : String(e);
@@ -1811,6 +1819,7 @@ function buildRows(empId, allData, month){
 
       let status='OK';
       if(!rec.entrada){ if(faltasBaixadasCache.has(f.id+'_'+date)){status='Baixada';} else {status='Falta';totalFaltas++;} }
+      else if(rec._periodo_unico&&rec.saida)status='Periodo unico';
       else if(isMeioPeriodoFunc||isSabBuild?!rec.saida:!rec.saida_almoco||!rec.retorno_almoco||!rec.saida)status='Incompleto';
       else if(rec._editado){status='Editado';totalEditados++;}
       if(rec.entrada&&rec.saida){totalTrab+=horas;totalPrev+=jornadaDia(date,f.id);saldoTotMin+=saldoMin;}

@@ -276,7 +276,7 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
 // ── AUTO-ATUALIZACAO: sempre carrega a versao mais nova (contorna o cache do GitHub Pages) ──
-const APP_VERSION = 'v2026-09-28-16'; // muda a cada versao publicada
+const APP_VERSION = 'v2026-10-21-22'; // muda a cada versao publicada
 (async function verificarVersao(){
   try{
     if(location.search.indexOf('v=') >= 0) return; // ja veio numa URL sem cache
@@ -700,6 +700,7 @@ window.renderHistorico=async function(){
     const complete=(isSab||isDom)?rec.entrada&&rec.saida:rec.entrada&&rec.saida_almoco&&rec.retorno_almoco&&rec.saida;
     let status='';
     if(!rec.entrada)status='<span class="badge badge-red">Falta</span>';
+    else if(rec._periodo_unico&&rec.saida)status='<span class="badge" style="background:#15283d;color:#60a5fa;border:1px solid #60a5fa55;">Período único</span>';
     else if(!complete)status='<span class="badge badge-yellow">Incompleto</span>';
     else if(saldo>=0)status='<span class="badge badge-green">OK</span>';
     else status='<span class="badge badge-yellow">Banco neg.</span>';
