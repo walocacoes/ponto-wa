@@ -133,7 +133,8 @@ tr:hover td{background:var(--surface2);}
 <nav>
   <div class="nav-logo"><span class="wa-w">W</span><span class="wa-a">A</span> Locações</div>
   <div class="nav-tabs">
-    <button class="nav-tab active" onclick="showView('registrar',this)">Registrar</button>
+    <button class="nav-tab active" onclick="showView('geral',this)">Visão Geral</button>
+    <button class="nav-tab" onclick="showView('registrar',this)">Registrar</button>
     <button class="nav-tab" onclick="showView('monitor',this)">Hoje</button>
     <button class="nav-tab" onclick="showView('historico',this)">Histórico</button>
     <button class="nav-tab" onclick="showView('lancamento',this)">Lançamento</button>
@@ -144,7 +145,14 @@ tr:hover td{background:var(--surface2);}
 </nav>
 
 <!-- REGISTRAR -->
-<div class="view active" id="view-registrar">
+<div class="view active" id="view-geral">
+  <div class="section-title">Visão Geral — Banco de Horas</div>
+  <div class="section-sub">Saldo atual de cada funcionário. <span style="color:#E8302F;">Vermelho</span> = devendo, <span style="color:#22C55E;">verde</span> = a favor. <span id="geral-atualizado" style="color:var(--text2);"></span></div>
+  <div style="margin:12px 0 16px;"><button onclick="renderGeral()" style="background:#E8302F;border:none;border-radius:var(--radius-sm);padding:9px 16px;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">↻ Atualizar</button></div>
+  <div id="geral-content"><div class="loading">Carregando...</div></div>
+</div>
+
+<div class="view" id="view-registrar">
   <div class="section-title">Bater ponto</div>
   <div class="section-sub" id="today-label"></div>
   <div class="card">
@@ -226,8 +234,27 @@ tr:hover td{background:var(--surface2);}
 <!-- LANÇAMENTO MANUAL -->
 <div class="view" id="view-lancamento">
   <div class="section-title">Lançamento Manual</div>
-  <div class="section-sub">Registre ou corrija o ponto de um funcionário</div>
-  <div class="card">
+  <div class="section-sub">Escolha o que aconteceu e o sistema abre o campo certo.</div>
+  <div id="lanc-guia" class="card">
+    <div class="card-title">O que aconteceu?</div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px;">
+      <button onclick="guiaLanc('esqueceu')" style="text-align:left;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;color:var(--text);font-size:14px;cursor:pointer;width:100%;">Esqueceu de bater um horário</button>
+      <button onclick="guiaLanc('meio')" style="text-align:left;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;color:var(--text);font-size:14px;cursor:pointer;width:100%;">Veio só meio período (manhã ou tarde)</button>
+      <button onclick="guiaLanc('atestado')" style="text-align:left;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;color:var(--text);font-size:14px;cursor:pointer;width:100%;">Faltou justificado (atestado, licença, férias)</button>
+      <button onclick="guiaLanc('feriado')" style="text-align:left;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;color:var(--text);font-size:14px;cursor:pointer;width:100%;">Loja fechou / feriado</button>
+      <button onclick="guiaLanc('usou')" style="text-align:left;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;color:var(--text);font-size:14px;cursor:pointer;width:100%;">Usou horas que já tinha a favor</button>
+      <button onclick="guiaLanc('creditar')" style="text-align:left;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;color:var(--text);font-size:14px;cursor:pointer;width:100%;">Quero creditar ou abonar horas pra ele</button>
+      <button onclick="guiaLanc('faltou')" style="text-align:left;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;color:var(--text);font-size:14px;cursor:pointer;width:100%;">Faltou e não é justificado</button>
+    </div>
+  </div>
+  <div id="lanc-hint" class="card" style="display:none;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;">
+      <div style="font-size:13px;font-weight:700;color:#60a5fa;" id="lanc-hint-titulo"></div>
+      <button onclick="voltarGuia()" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:6px 12px;color:var(--text);font-size:12px;cursor:pointer;white-space:nowrap;">← Voltar</button>
+    </div>
+    <div style="font-size:13px;color:var(--text);line-height:1.5;" id="lanc-hint-texto"></div>
+  </div>
+  <div class="card" id="bloco-ponto">
     <div class="card-title">Funcionário e Data</div>
     <select class="sel" id="lanc-emp"></select>
     <input type="date" class="sel" id="lanc-data">
@@ -254,7 +281,7 @@ tr:hover td{background:var(--surface2);}
   </div>
 
   <!-- FERIADOS -->
-  <div class="card">
+  <div class="card" id="bloco-feriados">
     <div class="card-title">Feriados e Folgas</div>
     <div style="font-size:12px;color:#A0A0A0;margin-bottom:14px;">Cadastre feriados (não contam como falta) ou folgas a compensar (geram saldo negativo para os funcionários compensarem depois).</div>
     <div class="inp-wrap" style="margin-bottom:12px;">
@@ -287,7 +314,7 @@ tr:hover td{background:var(--surface2);}
   </div>
 
   <!-- AFASTAMENTOS -->
-  <div class="card">
+  <div class="card" id="bloco-afastamentos">
     <div class="card-title">Afastamentos</div>
     <div style="font-size:12px;color:#A0A0A0;margin-bottom:14px;">Férias, licenças e atestados. Esses dias não contam como falta nem geram saldo negativo. Para atestado de um dia só, use a mesma data no início e no fim.</div>
     <div class="inp-wrap" style="margin-bottom:12px;">
@@ -320,7 +347,7 @@ tr:hover td{background:var(--surface2);}
   </div>
 
   <!-- COMPENSAÇÃO DE BANCO DE HORAS -->
-  <div class="card">
+  <div class="card" id="bloco-compensacao">
     <div class="card-title">Compensação de Banco de Horas</div>
     <div style="font-size:12px;color:#A0A0A0;margin-bottom:14px;">Registre um acordo de compensação. O saldo acumulado do funcionário será ajustado imediatamente e o registro fica visível para ele e para a contabilidade. <br><br><b>Atenção:</b> para saída antecipada ou liberação, registre o ponto real do dia (o banco já conta a diferença automaticamente). Use este painel só para usar horas a favor ou creditar horas.</div>
     <div class="inp-wrap" style="margin-bottom:12px;">
@@ -455,7 +482,7 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
 // ── AUTO-ATUALIZACAO: sempre carrega a versao mais nova (contorna o cache do GitHub Pages) ──
-const APP_VERSION = 'v2026-10-21-22'; // muda a cada versao publicada
+const APP_VERSION = 'v2026-11-03-24'; // muda a cada versao publicada
 (async function verificarVersao(){
   try{
     if(location.search.indexOf('v=') >= 0) return; // ja veio numa URL sem cache
@@ -629,15 +656,74 @@ function initSelects(){
 }
 
 // ── VIEWS ──
+window.renderGeral = async function(){
+  const cont=document.getElementById('geral-content');
+  if(!cont)return;
+  cont.innerHTML='<div class="loading">Carregando...</div>';
+  const todos=await getAllRecordsDesdeInicio();
+  const linhas=FUNCIONARIOS.filter(f=>!estaDesligado(f.id)).map(f=>({f,saldo:saldoComCompensacoes(f.id,todos)}));
+  linhas.sort((a,b)=>a.saldo-b.saldo);
+  let html='';
+  linhas.forEach(({f,saldo})=>{
+    const dev=saldo<0,fav=saldo>0;
+    const cor=dev?'#E8302F':fav?'#22C55E':'#A0A0A0';
+    const bg=dev?'#2a1515':fav?'#16311f':'var(--surface2)';
+    const brd=dev?'#E8302F44':fav?'#22C55E44':'var(--border)';
+    const lbl=dev?'devendo horas':fav?'horas a favor':'em dia';
+    const val=(saldo>0?'+':'')+minToHHMM(Math.round(saldo));
+    html+='<div onclick="verHistoricoDe(\''+f.id+'\')" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:14px;background:'+bg+';border:1px solid '+brd+';border-radius:14px;padding:18px 22px;margin-bottom:12px;">'
+      +'<div style="min-width:0;"><div style="font-size:17px;font-weight:600;color:var(--text);">'+f.nome+'</div>'
+      +'<div style="font-size:13px;color:'+cor+';margin-top:3px;">'+lbl+'</div></div>'
+      +'<div style="font-size:30px;font-weight:800;color:'+cor+';letter-spacing:-1px;white-space:nowrap;">'+val+'</div>'
+    +'</div>';
+  });
+  cont.innerHTML=html||'<div style="color:var(--text2);">Nenhum funcionário ativo.</div>';
+  const info=document.getElementById('geral-atualizado');
+  if(info)info.textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR').slice(0,5)+'.';
+};
+// clicar num funcionário na Visão Geral abre o histórico dele
+window.verHistoricoDe = function(empId){
+  const sel=document.getElementById('hist-emp-select'); if(sel)sel.value=empId;
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('view-historico').classList.add('active');
+  const tabs=document.querySelectorAll('.nav-tab'); if(tabs[2])tabs[2].classList.add('active');
+  renderHistorico();
+};
+const GUIA_INFO={
+  esqueceu:{bloco:'bloco-ponto',titulo:'Esqueceu de bater',texto:'Preencha os horários do dia, incluindo o que faltou bater. No motivo, escreva algo como "esqueceu de bater a saída".'},
+  meio:{bloco:'bloco-ponto',titulo:'Meio período',texto:'Preencha a entrada e a saída do período que ele trabalhou (só manhã ou só tarde) e deixe o almoço em branco. Já marquei "período único" pra você.',pu:true},
+  atestado:{bloco:'bloco-afastamentos',titulo:'Falta justificada',texto:'Registre o afastamento (atestado, licença ou férias). Esses dias não entram como falta nem pesam no banco de horas.'},
+  feriado:{bloco:'bloco-feriados',titulo:'Feriado / loja fechada',texto:'Cadastre o dia. "Não precisa compensar" é feriado ou folga livre. "A compensar" é quando o funcionário deve as horas do dia.'},
+  usou:{bloco:'bloco-compensacao',titulo:'Usou horas a favor',texto:'O funcionário gastou horas que já tinha a favor (ex: saiu mais cedo). Já deixei "Tirar horas" selecionado. Confira a prévia do saldo antes de salvar.',comp:'reduzir'},
+  creditar:{bloco:'bloco-compensacao',titulo:'Creditar / abonar horas',texto:'Você vai dar horas pro funcionário (abonar uma dívida ou creditar algo). Já deixei "Adicionar horas" selecionado.',comp:'acrescentar'},
+  faltou:{bloco:null,titulo:'Falta não justificada',texto:'Não precisa lançar nada aqui. O dia em que o funcionário não bate ponto já conta como falta automaticamente. Se você já descontou em folha e quer tirar da vista dele, use "dar baixa" na falta, no Histórico.'}
+};
+window.guiaLanc=function(tipo){
+  ['lanc-guia','bloco-ponto','bloco-feriados','bloco-afastamentos','bloco-compensacao'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});
+  const info=GUIA_INFO[tipo]; if(!info)return;
+  document.getElementById('lanc-hint-titulo').textContent=info.titulo;
+  document.getElementById('lanc-hint-texto').textContent=info.texto;
+  document.getElementById('lanc-hint').style.display='block';
+  if(info.bloco){ const el=document.getElementById(info.bloco); if(el){el.style.display='block';el.scrollIntoView({behavior:'smooth',block:'nearest'});} }
+  if(info.pu){ const pu=document.getElementById('lanc-periodo-unico'); if(pu)pu.checked=true; }
+  if(info.comp){ const ct=document.getElementById('comp-tipo'); if(ct){ct.value=info.comp; if(typeof previewComp==='function')previewComp();} }
+};
+window.voltarGuia=function(){
+  ['bloco-ponto','bloco-feriados','bloco-afastamentos','bloco-compensacao','lanc-hint'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});
+  const pu=document.getElementById('lanc-periodo-unico'); if(pu)pu.checked=false;
+  const gg=document.getElementById('lanc-guia'); if(gg)gg.style.display='block';
+};
 window.showView=function(name,btn){
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
   document.getElementById('view-'+name).classList.add('active');
   if(btn)btn.classList.add('active');
+  if(name==='geral')renderGeral();
   if(name==='historico')renderHistorico();
   if(name==='dashboard')renderDashboard();
   if(name==='monitor'){Promise.all([loadFeriados(),loadAfastamentos()]).then(renderMonitor);}
-  if(name==='lancamento'){loadFeriados().then(renderFeriados);loadAfastamentos().then(renderAfastamentos);loadCompensacoes().then(renderCompensacoes);}
+  if(name==='lancamento'){voltarGuia();loadFeriados().then(renderFeriados);loadAfastamentos().then(renderAfastamentos);loadCompensacoes().then(renderCompensacoes);}
 };
 
 // ── PONTO ──
@@ -744,6 +830,7 @@ window.confirmPunch=async function(){
 function _atualizarTelaAtiva(){
   const ativa=document.querySelector('.view.active');
   if(!ativa)return;
+  if(ativa.id==='view-geral' && typeof renderGeral==='function'){ renderGeral(); return; }
   if(ativa.id==='view-historico' && typeof renderHistorico==='function') renderHistorico();
   else if(ativa.id==='view-monitor' && typeof renderMonitor==='function') renderMonitor();
   else if(ativa.id==='view-dashboard' && typeof renderDashboard==='function') renderDashboard();
@@ -2316,7 +2403,7 @@ window.showToast=function(msg,type='success'){const t=document.getElementById('t
 
 // ── START ──
 initSelects();
-Promise.all([loadFeriados(),loadAfastamentos(),loadCompensacoes()]).then(()=>loadTodayRecord());
+Promise.all([loadFeriados(),loadAfastamentos(),loadCompensacoes()]).then(()=>{loadTodayRecord();renderGeral();});
 </script>
 </body>
 </html>
