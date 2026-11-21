@@ -482,7 +482,7 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
 // ── AUTO-ATUALIZACAO: sempre carrega a versao mais nova (contorna o cache do GitHub Pages) ──
-const APP_VERSION = 'v2026-11-03-24'; // muda a cada versao publicada
+const APP_VERSION = 'v2026-11-17-25'; // muda a cada versao publicada
 (async function verificarVersao(){
   try{
     if(location.search.indexOf('v=') >= 0) return; // ja veio numa URL sem cache
@@ -1261,6 +1261,7 @@ const INICIO_FUNC = {
 // Data de saída (desligamento) — para de contar ponto/falta a partir do dia seguinte, mas mantém o histórico
 const FIM_FUNC = {
   'F06': '2026-09-19', // Eveline (desligada)
+  'F08': '2026-11-13', // Nayara (desligada)
 };
 // funcionário desligado (só aparece no histórico e na exportação de PDF, some das telas operacionais)
 function estaDesligado(empId){ return typeof FIM_FUNC!=='undefined' && FIM_FUNC[empId] && todayStr() > FIM_FUNC[empId]; }

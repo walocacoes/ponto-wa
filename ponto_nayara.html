@@ -276,7 +276,7 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
 // ── AUTO-ATUALIZACAO: sempre carrega a versao mais nova (contorna o cache do GitHub Pages) ──
-const APP_VERSION = 'v2026-10-21-22'; // muda a cada versao publicada
+const APP_VERSION = 'v2026-11-17-25'; // muda a cada versao publicada
 (async function verificarVersao(){
   try{
     if(location.search.indexOf('v=') >= 0) return; // ja veio numa URL sem cache
@@ -413,7 +413,8 @@ window.closeModal=function(){clearInterval(window._mi);document.getElementById('
 const LOJA_LAT = -7.1993882;
 const LOJA_LNG = -48.2006401;
 const RAIO_M   = 150;
-const TOLERANCIA_GPS = 300; // margem de erro do GPS perdoada (metros)
+const TOLERANCIA_GPS = 300;
+const FIM_CONTRATO = '2026-11-13'; // desligada nesta data // margem de erro do GPS perdoada (metros)
 
 function distancia(lat1,lng1,lat2,lng2){
   const R=6371000,dLat=(lat2-lat1)*Math.PI/180,dLng=(lng2-lng1)*Math.PI/180;
@@ -447,6 +448,7 @@ window.confirmPunch=async function(){
   const pt=pendingType;
   closeModal();
   if(!pt)return;
+  if(todayStr() > FIM_CONTRATO){ showToast('Contrato encerrado. Não é mais possível registrar ponto.','error'); return; }
 
   // verificar localização
   showToast('Verificando localização...','success');
