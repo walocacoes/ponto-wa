@@ -482,7 +482,7 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
 // ── AUTO-ATUALIZACAO: sempre carrega a versao mais nova (contorna o cache do GitHub Pages) ──
-const APP_VERSION = 'v2026-11-17-25'; // muda a cada versao publicada
+const APP_VERSION = 'v2026-12-04-28'; // muda a cada versao publicada
 (async function verificarVersao(){
   try{
     if(location.search.indexOf('v=') >= 0) return; // ja veio numa URL sem cache
@@ -513,13 +513,15 @@ const FUNCIONARIOS = [
   { id: 'F06', nome: 'Eveline da Silva Sousa', cpf: '040.209.111-69', cargo: 'Auxiliar de Serviços Gerais', admissao: '2026-07-13' },
   { id: 'F07', nome: 'Icaro Emanuel dos Santos Barbosa', cpf: '066.367.221-00', cargo: 'Auxiliar de Entrega', admissao: '2026-09-02' },
   { id: 'F08', nome: 'Nayara Ferreira Rodrigues Duailibe', cpf: '024.978.961-27', cargo: 'Auxiliar de Serviços Gerais', admissao: '2026-09-22' },
+  { id: 'F09', nome: 'Mayara Barbosa de Sousa', cpf: '067.564.581-67', cargo: 'Auxiliar de Serviços Gerais', admissao: '2026-11-24' },
+  { id: 'F10', nome: 'Valdivino dos Santos', cpf: '028.652.321-31', cargo: 'Motorista/Entregador', admissao: '2026-12-03' },
 ];
 // Jornada individual: Eveline 5h/dia
 const JORNADA_FUNC = { 'F06': 5 };
 // Sem sábado: Eveline
 const SEM_SABADO = new Set(['F06']);
 // Meio período por funcionário em dias específicos (ex: 1o dia trabalhado à tarde)
-const MEIO_PERIODO_FUNC = { 'F07': new Set(['2026-09-02']) };
+const MEIO_PERIODO_FUNC = { 'F07': new Set(['2026-09-02']), 'F09': new Set(['2026-11-24']) };
 
 // ── HELPERS ──
 function pad(n){return String(n).padStart(2,'0');}
@@ -1257,9 +1259,12 @@ const INICIO_FUNC = {
   'F06': '2026-07-13', // Eveline
   'F07': '2026-09-02', // Icaro
   'F08': '2026-09-22', // Nayara
+  'F09': '2026-11-24', // Mayara
+  'F10': '2026-12-03', // Valdivino
 };
 // Data de saída (desligamento) — para de contar ponto/falta a partir do dia seguinte, mas mantém o histórico
 const FIM_FUNC = {
+  'F03': '2026-12-02', // Alessandro (desligado)
   'F06': '2026-09-19', // Eveline (desligada)
   'F08': '2026-11-13', // Nayara (desligada)
 };
