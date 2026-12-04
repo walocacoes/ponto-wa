@@ -482,7 +482,7 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
 // ── AUTO-ATUALIZACAO: sempre carrega a versao mais nova (contorna o cache do GitHub Pages) ──
-const APP_VERSION = 'v2026-12-04-28'; // muda a cada versao publicada
+const APP_VERSION = 'v2026-12-04-29'; // muda a cada versao publicada
 (async function verificarVersao(){
   try{
     if(location.search.indexOf('v=') >= 0) return; // ja veio numa URL sem cache
@@ -539,6 +539,12 @@ function calcSaldoComTolerancia(horas, jornadaH){
   const diferencaMin = Math.round((horas - jornadaH) * 60);
   if(Math.abs(diferencaMin) <= 10) return 0; // dentro da tolerância CLT
   return diferencaMin;
+}
+
+// saldo de um dia com tolerância; dia marcado "período único" (trabalho de turno único acordado) não conta (neutro)
+function saldoDiaTol(ds, rec, empId){
+  if(rec && rec._periodo_unico) return 0;
+  return calcSaldoComTolerancia(calcHoras(rec), jornadaDia(ds, empId));
 }
 function isWeekend(d){const[y,m,dd]=d.split('-').map(Number);const w=new Date(y,m-1,dd).getDay();return w===0;}
 function jornadaDia(dateStr,empId){
@@ -940,7 +946,7 @@ window.renderHistorico=async function(){
       const rec=empData[date]||{};
       // dia coberto por compensação e sem ponto: aparece como Compensação, não como Falta
       if(!rec.entrada && compDatasMes.has(date)) return;
-      const horas=calcHoras(rec),saldoMin=calcSaldoComTolerancia(horas,jornadaDia(date,f.id)),saldo=saldoMin/60;
+      const horas=calcHoras(rec),saldoMin=saldoDiaTol(date,rec,f.id),saldo=saldoMin/60;
       const isSab=new Date(date+'T12:00:00').getDay()===6;
       const isDom=new Date(date+'T12:00:00').getDay()===0;
       const isMeioPeriodoFunc = f.id==='F06'; // Eveline: só entrada e saída
@@ -1199,7 +1205,7 @@ function calcSaldoAcumulado(empId, todosRegistros){
     const rec = ed[ds];
     if(!rec || !rec.entrada) return; // falta ou sem registro: ignora
     const h = calcHoras(rec);
-    saldoMin += calcSaldoComTolerancia(h, jornadaDia(ds));
+    saldoMin += saldoDiaTol(ds, rec, empId);
   });
   // descontar folgas a compensar (dias que a loja fechou e o funcionário deve as horas)
   folgasCompensarCache.forEach(ds=>{
@@ -1232,7 +1238,7 @@ function alertaCLT(empId, todosRegistros){
     const rec = ed[ds];
     if(!rec||!rec.entrada) return;
     const h = calcHoras(rec);
-    const s = calcSaldoComTolerancia(h, jornadaDia(ds,empId));
+    const s = saldoDiaTol(ds, rec, empId);
     saldoAntigo += s;
     if(s>0 && !dataAntigaMais) dataAntigaMais = ds;
   });
@@ -1376,7 +1382,7 @@ window.renderDashboard=async function(){
       if(dt>ontemMacro)return;
       const r=ed[d];
       if(!r||!r.entrada||!r.saida)return;
-      const s=calcSaldoComTolerancia(calcHoras(r),jornadaDia(d,f.id));
+      const s=saldoDiaTol(d, r, f.id);
       acum+=s;
       if(dt<=limCLT&&s>0)antigo+=s;
       if(s>0 && !dataHoraExtraAntiga) dataHoraExtraAntiga=d; // primeira hora extra positiva
@@ -1894,7 +1900,7 @@ function buildRows(empId, allData, month){
       // dia coberto por compensação e sem ponto: vira linha de Compensação, não Falta
       if(!rec.entrada && compDatasPDF.has(date)) return;
       const isFolgaComp=folgasCompensarCache.has(date);
-      const horas=calcHoras(rec),saldoMin=calcSaldoComTolerancia(horas,jornadaDia(date,f.id)),saldo=saldoMin/60;
+      const horas=calcHoras(rec),saldoMin=saldoDiaTol(date,rec,f.id),saldo=saldoMin/60;
       const isMeioPeriodoFunc=f.id==='F06';
       const isSabBuild=new Date(date+'T12:00:00').getDay()===6;
 
@@ -1915,7 +1921,7 @@ function buildRows(empId, allData, month){
       else if(rec._periodo_unico&&rec.saida)status='Periodo unico';
       else if(isMeioPeriodoFunc||isSabBuild?!rec.saida:!rec.saida_almoco||!rec.retorno_almoco||!rec.saida)status='Incompleto';
       else if(rec._editado){status='Editado';totalEditados++;}
-      if(rec.entrada&&rec.saida){totalTrab+=horas;totalPrev+=jornadaDia(date,f.id);saldoTotMin+=saldoMin;}
+      if(rec.entrada&&rec.saida){totalTrab+=horas;totalPrev+=(rec._periodo_unico?horas:jornadaDia(date,f.id));saldoTotMin+=saldoMin;}
       linhas.push([date, formatDate(date),
         f.nome.split(' ')[0]+' '+f.nome.split(' ').slice(-1)[0],
         rec.entrada||'—', rec.saida_almoco||'—', rec.retorno_almoco||'—', rec.saida||'—',
@@ -1967,7 +1973,7 @@ function buildRows(empId, allData, month){
       if(dt<ini60||dt>ontem60)return;
       const r=fonte[d];
       if(!r||!r.entrada||!r.saida)return;
-      const s=calcSaldoComTolerancia(calcHoras(r),jornadaDia(d,f.id));
+      const s=saldoDiaTol(d, r, f.id);
       saldoAcum60+=s;
       const mk=d.slice(0,7);
       saldoPorMes60[mk]=(saldoPorMes60[mk]||0)+s;
@@ -2002,7 +2008,7 @@ function buildRows(empId, allData, month){
       if(dt>ontem60||d<inicioStrT)return;
       const r=fonte[d];
       if(!r||!r.entrada||!r.saida)return;
-      const s=calcSaldoComTolerancia(calcHoras(r),jornadaDia(d,f.id));
+      const s=saldoDiaTol(d, r, f.id);
       saldoAcumTotal+=s;
       const mk=d.slice(0,7);
       saldoPorMesTotal[mk]=(saldoPorMesTotal[mk]||0)+s;
