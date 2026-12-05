@@ -245,6 +245,7 @@ tr:hover td{background:var(--surface2);}
       <button onclick="guiaLanc('usou')" style="text-align:left;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;color:var(--text);font-size:14px;cursor:pointer;width:100%;">Usou horas que já tinha a favor</button>
       <button onclick="guiaLanc('creditar')" style="text-align:left;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;color:var(--text);font-size:14px;cursor:pointer;width:100%;">Quero creditar ou abonar horas pra ele</button>
       <button onclick="guiaLanc('faltou')" style="text-align:left;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;color:var(--text);font-size:14px;cursor:pointer;width:100%;">Faltou e não é justificado</button>
+      <button onclick="guiaLanc('lote')" style="text-align:left;background:#15283d;border:1px solid #60a5fa55;border-radius:10px;padding:14px 16px;color:#cfe3ff;font-size:14px;cursor:pointer;width:100%;">Lançar vários dias de uma vez (em lote)</button>
     </div>
   </div>
   <div id="lanc-hint" class="card" style="display:none;">
@@ -381,6 +382,34 @@ tr:hover td{background:var(--surface2);}
     <div class="divider"></div>
     <div id="comp-lista"><div class="loading">Carregando...</div></div>
   </div>
+
+  <div class="card" id="bloco-lote" style="display:none;">
+    <div class="card-title">Lançamento em lote</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px;">Cria o ponto de vários dias de uma vez. Pula domingos, feriados/folgas e dias que já têm registro (não sobrescreve). Sábado é opcional.</div>
+    <div class="inp-wrap"><div class="inp-label">Funcionário</div><select class="sel" id="lote-emp"></select></div>
+    <div style="display:flex;gap:10px;">
+      <div class="inp-wrap" style="flex:1;"><div class="inp-label">De</div><input class="inp" type="date" id="lote-ini"></div>
+      <div class="inp-wrap" style="flex:1;"><div class="inp-label">Até</div><input class="inp" type="date" id="lote-fim"></div>
+    </div>
+    <div class="inp-label" style="margin-top:6px;">Horários do dia útil (seg a sex)</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <div class="inp-wrap" style="flex:1;min-width:120px;"><div class="inp-label">Entrada</div><input class="inp" type="time" id="lote-entrada" value="08:00"></div>
+      <div class="inp-wrap" style="flex:1;min-width:120px;"><div class="inp-label">Saída almoço</div><input class="inp" type="time" id="lote-sa" value="12:00"></div>
+      <div class="inp-wrap" style="flex:1;min-width:120px;"><div class="inp-label">Retorno almoço</div><input class="inp" type="time" id="lote-ra" value="14:00"></div>
+      <div class="inp-wrap" style="flex:1;min-width:120px;"><div class="inp-label">Saída</div><input class="inp" type="time" id="lote-saida" value="18:00"></div>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text);cursor:pointer;margin:4px 0 10px;">
+      <input type="checkbox" id="lote-inclui-sabado" onchange="document.getElementById('lote-sab-wrap').style.display=this.checked?'flex':'none';" style="width:16px;height:16px;cursor:pointer;">
+      Incluir sábados (meio período)
+    </label>
+    <div id="lote-sab-wrap" style="display:none;gap:10px;">
+      <div class="inp-wrap" style="flex:1;"><div class="inp-label">Sábado entrada</div><input class="inp" type="time" id="lote-sab-entrada" value="08:00"></div>
+      <div class="inp-wrap" style="flex:1;"><div class="inp-label">Sábado saída</div><input class="inp" type="time" id="lote-sab-saida" value="12:00"></div>
+    </div>
+    <div class="inp-wrap"><div class="inp-label">Motivo</div><input class="inp" type="text" id="lote-motivo" placeholder="Ex: lançamento retroativo, ponto não registrado no período"></div>
+    <button class="btn" onclick="salvarLote()" style="width:100%;">Lançar período em lote</button>
+    <div id="lote-alerta" style="margin-top:10px;"></div>
+  </div>
 </div>
 
 <!-- DASHBOARD -->
@@ -482,7 +511,7 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
 // ── AUTO-ATUALIZACAO: sempre carrega a versao mais nova (contorna o cache do GitHub Pages) ──
-const APP_VERSION = 'v2026-12-04-29'; // muda a cada versao publicada
+const APP_VERSION = 'v2026-12-05-30'; // muda a cada versao publicada
 (async function verificarVersao(){
   try{
     if(location.search.indexOf('v=') >= 0) return; // ja veio numa URL sem cache
@@ -646,7 +675,7 @@ function initSelects(){
 
   FUNCIONARIOS.forEach(f=>{
     const desligado=estaDesligado(f.id);
-    ['emp-select','hist-emp-select','lanc-emp','dash-exp-emp','afast-func','comp-func'].forEach(id=>{
+    ['emp-select','hist-emp-select','lanc-emp','dash-exp-emp','afast-func','comp-func','lote-emp'].forEach(id=>{
       if(desligado && id!=='hist-emp-select' && id!=='dash-exp-emp') return;
       const el=document.getElementById(id);if(!el)return;
       const o=document.createElement('option');o.value=f.id;o.textContent=desligado?(f.nome+' (desligada)'):f.nome;el.appendChild(o);
@@ -705,10 +734,11 @@ const GUIA_INFO={
   feriado:{bloco:'bloco-feriados',titulo:'Feriado / loja fechada',texto:'Cadastre o dia. "Não precisa compensar" é feriado ou folga livre. "A compensar" é quando o funcionário deve as horas do dia.'},
   usou:{bloco:'bloco-compensacao',titulo:'Usou horas a favor',texto:'O funcionário gastou horas que já tinha a favor (ex: saiu mais cedo). Já deixei "Tirar horas" selecionado. Confira a prévia do saldo antes de salvar.',comp:'reduzir'},
   creditar:{bloco:'bloco-compensacao',titulo:'Creditar / abonar horas',texto:'Você vai dar horas pro funcionário (abonar uma dívida ou creditar algo). Já deixei "Adicionar horas" selecionado.',comp:'acrescentar'},
+  lote:{bloco:'bloco-lote',titulo:'Lançamento em lote',texto:'Preencha o período e os horários padrão. O sistema cria o ponto de todos os dias úteis de uma vez, pulando domingos, feriados e dias que já têm registro.'},
   faltou:{bloco:null,titulo:'Falta não justificada',texto:'Não precisa lançar nada aqui. O dia em que o funcionário não bate ponto já conta como falta automaticamente. Se você já descontou em folha e quer tirar da vista dele, use "dar baixa" na falta, no Histórico.'}
 };
 window.guiaLanc=function(tipo){
-  ['lanc-guia','bloco-ponto','bloco-feriados','bloco-afastamentos','bloco-compensacao'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});
+  ['lanc-guia','bloco-ponto','bloco-feriados','bloco-afastamentos','bloco-compensacao','bloco-lote'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});
   const info=GUIA_INFO[tipo]; if(!info)return;
   document.getElementById('lanc-hint-titulo').textContent=info.titulo;
   document.getElementById('lanc-hint-texto').textContent=info.texto;
@@ -718,10 +748,62 @@ window.guiaLanc=function(tipo){
   if(info.comp){ const ct=document.getElementById('comp-tipo'); if(ct){ct.value=info.comp; if(typeof previewComp==='function')previewComp();} }
 };
 window.voltarGuia=function(){
-  ['bloco-ponto','bloco-feriados','bloco-afastamentos','bloco-compensacao','lanc-hint'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});
+  ['bloco-ponto','bloco-feriados','bloco-afastamentos','bloco-compensacao','bloco-lote','lanc-hint'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});
   const pu=document.getElementById('lanc-periodo-unico'); if(pu)pu.checked=false;
   const gg=document.getElementById('lanc-guia'); if(gg)gg.style.display='block';
 };
+window.salvarLote = async function(){
+  const empId=document.getElementById('lote-emp').value;
+  const ini=document.getElementById('lote-ini').value;
+  const fim=document.getElementById('lote-fim').value;
+  const ent=document.getElementById('lote-entrada').value;
+  const sa=document.getElementById('lote-sa').value;
+  const ra=document.getElementById('lote-ra').value;
+  const sai=document.getElementById('lote-saida').value;
+  const incluiSab=document.getElementById('lote-inclui-sabado').checked;
+  const sabEnt=document.getElementById('lote-sab-entrada').value;
+  const sabSai=document.getElementById('lote-sab-saida').value;
+  const motivo=(document.getElementById('lote-motivo').value||'').trim();
+  const al=document.getElementById('lote-alerta');
+  const erro=(t)=>{al.innerHTML='<div class="alert-box alert-red">'+t+'</div>';};
+  if(!empId||!ini||!fim||!ent||!sa||!ra||!sai){ erro('Preencha funcionário, período e os horários do dia útil.'); return; }
+  if(fim<ini){ erro('A data final está antes da inicial.'); return; }
+  if(!motivo){ erro('Informe o motivo do lançamento.'); return; }
+  if(incluiSab && (!sabEnt||!sabSai)){ erro('Preencha os horários de sábado ou desmarque "incluir sábados".'); return; }
+  al.innerHTML='<div class="loading">Lançando...</div>';
+  await loadFeriados();
+  const todos=await getAllRecordsDesdeInicio();
+  const ed=todos[empId]||{};
+  const inicioFunc=(INICIO_FUNC&&INICIO_FUNC[empId])||MARCO_ZERO;
+  const fimFunc=(typeof FIM_FUNC!=='undefined'&&FIM_FUNC[empId])||null;
+  const semSab=(typeof SEM_SABADO!=='undefined'&&SEM_SABADO.has(empId));
+  const hoje=todayStr();
+  const agora=new Date().toLocaleString('pt-BR');
+  const cur=new Date(ini+'T12:00:00'), dEnd=new Date(fim+'T12:00:00');
+  const ops=[]; let n=0; const pul={existe:0,fds:0,feriado:0,foradata:0,futuro:0};
+  while(cur<=dEnd){
+    const ds=cur.getFullYear()+'-'+pad(cur.getMonth()+1)+'-'+pad(cur.getDate());
+    const w=cur.getDay();
+    cur.setDate(cur.getDate()+1);
+    if(ds>hoje){ pul.futuro++; continue; }
+    if(ds<inicioFunc || (fimFunc && ds>fimFunc)){ pul.foradata++; continue; }
+    if(w===0){ pul.fds++; continue; }
+    if(w===6 && (semSab||!incluiSab)){ pul.fds++; continue; }
+    if(feriadosCache.has(ds) || folgasCompensarCache.has(ds)){ pul.feriado++; continue; }
+    if(ed[ds] && ed[ds].entrada){ pul.existe++; continue; }
+    const rec = (w===6) ? {entrada:sabEnt, saida:sabSai}
+                        : {entrada:ent, saida_almoco:sa, retorno_almoco:ra, saida:sai};
+    rec._editado=true; rec._editado_por='gestão (lote)'; rec._editado_em=agora; rec._motivo=motivo;
+    ops.push(saveRecord(empId,ds,rec)); n++;
+  }
+  if(n===0){ al.innerHTML='<div class="alert-box alert-red">Nenhum dia novo para lançar no período (todos já tinham registro, ou eram domingo/feriado).</div>'; return; }
+  try{
+    await Promise.all(ops);
+    al.innerHTML='<div class="alert-box" style="background:#16311f;color:#22C55E;border:1px solid #22C55E44;">'+n+' dia(s) lançado(s). Pulados: '+pul.existe+' já tinham registro, '+pul.fds+' fim de semana, '+pul.feriado+' feriado/folga'+(pul.foradata?(', '+pul.foradata+' fora do período do funcionário'):'')+'.</div>';
+    if(typeof renderGeral==='function') renderGeral();
+  }catch(e){ erro('Erro ao lançar: '+(e.message||e)); }
+};
+
 window.showView=function(name,btn){
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
