@@ -276,7 +276,7 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
 // ── AUTO-ATUALIZACAO: sempre carrega a versao mais nova (contorna o cache do GitHub Pages) ──
-const APP_VERSION = 'v2026-12-04-29'; // muda a cada versao publicada
+const APP_VERSION = 'v2026-12-08-31'; // muda a cada versao publicada
 (async function verificarVersao(){
   try{
     if(location.search.indexOf('v=') >= 0) return; // ja veio numa URL sem cache
@@ -314,7 +314,7 @@ function saldoDiaTolL(rec, ds){ if(rec && rec._periodo_unico) return 0; return c
 function isWeekend(d){const[y,m,dd]=d.split('-').map(Number);const w=new Date(y,m-1,dd).getDay();return w===0;}
 let abonoMeioSet=new Set();
 const MEIO_DIAS=new Set(['2026-09-02']); // dias de meio período do funcionário (ex: 1o dia à tarde)
-function jornadaDia(dateStr){const[y,m,d]=dateStr.split('-').map(Number);const w=new Date(y,m-1,d).getDay();let __b=(w===0?0:w===6?4:8);if(typeof abonoMeioSet!=='undefined'&&abonoMeioSet.has(dateStr))__b=__b/2;if(MEIO_DIAS.has(dateStr))__b=__b/2;return __b;}
+function jornadaDia(dateStr){const[y,m,d]=dateStr.split('-').map(Number);const w=new Date(y,m-1,d).getDay();let __b=(dateStr>='2026-12-16'?(w===0?0:8.4):(w===0?0:w===6?4:8));if(typeof abonoMeioSet!=='undefined'&&abonoMeioSet.has(dateStr))__b=__b/2;if(MEIO_DIAS.has(dateStr))__b=__b/2;return __b;}
 
 setInterval(()=>{const n=new Date();document.getElementById('clock').textContent=pad(n.getHours())+':'+pad(n.getMinutes())+':'+pad(n.getSeconds());},1000);
 
@@ -375,7 +375,7 @@ window.loadTodayRecord=async function(){
 
   // sábado ou meio período: esconde botões de almoço e ajusta sequência (só entrada e saída)
   const isSab=new Date().getDay()===6;
-  const doisBotoes=isSab||MEIO_DIAS.has(todayStr());
+  const doisBotoes=(isSab && todayStr()<'2026-12-16')||MEIO_DIAS.has(todayStr());
   ['btn-saida_almoco','btn-retorno_almoco'].forEach(id=>{
     const el=document.getElementById(id);
     if(el){el.style.visibility=doisBotoes?'hidden':'visible';el.style.pointerEvents=doisBotoes?'none':'auto';}
@@ -701,7 +701,7 @@ window.renderHistorico=async function(){
     const isSab=new Date(date+'T12:00:00').getDay()===6;
     const isDom=new Date(date+'T12:00:00').getDay()===0;
     const isMeio=MEIO_DIAS.has(date);
-    const complete=(isSab||isDom||isMeio)?rec.entrada&&rec.saida:rec.entrada&&rec.saida_almoco&&rec.retorno_almoco&&rec.saida;
+    const complete=((isSab&&date<'2026-12-16')||isDom||isMeio)?rec.entrada&&rec.saida:rec.entrada&&rec.saida_almoco&&rec.retorno_almoco&&rec.saida;
     let status='';
     if(!rec.entrada)status='<span class="badge badge-red">Falta</span>';
     else if(rec._periodo_unico&&rec.saida)status='<span class="badge" style="background:#15283d;color:#60a5fa;border:1px solid #60a5fa55;">Período único</span>';

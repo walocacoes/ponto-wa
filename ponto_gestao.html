@@ -511,7 +511,7 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
 // ── AUTO-ATUALIZACAO: sempre carrega a versao mais nova (contorna o cache do GitHub Pages) ──
-const APP_VERSION = 'v2026-12-05-30'; // muda a cada versao publicada
+const APP_VERSION = 'v2026-12-08-31'; // muda a cada versao publicada
 (async function verificarVersao(){
   try{
     if(location.search.indexOf('v=') >= 0) return; // ja veio numa URL sem cache
@@ -580,7 +580,8 @@ function jornadaDia(dateStr,empId){
   const[y,m,d]=dateStr.split('-').map(Number);
   const w=new Date(y,m-1,d).getDay();
   let base;
-  if(w===0) base=0;
+  if(dateStr>='2026-12-16'){ base=(w===0)?0:8.4; } // nova escala: 8h24 seg-sáb, domingo fechado
+  else if(w===0) base=0;
   else if(empId&&typeof SEM_SABADO!=='undefined'&&SEM_SABADO.has(empId)&&w===6) base=0;
   else if(w===6) base=4;
   else base=(empId&&typeof JORNADA_FUNC!=='undefined'&&JORNADA_FUNC[empId])||8;
@@ -833,7 +834,7 @@ window.loadTodayRecord=async function(){
   const isSab=new Date().getDay()===6;
   // Eveline só usa entrada e saída (sem almoço, sem sábado)
   const isMeioPeriodo = empId === 'F06';
-  const esconderAlmoco = isSab || isMeioPeriodo;
+  const esconderAlmoco = (isSab && todayStr()<'2026-12-16') || isMeioPeriodo;
   ['btn-saida_almoco','btn-retorno_almoco'].forEach(id=>{
     const el=document.getElementById(id);
     if(el){el.style.visibility=esconderAlmoco?'hidden':'visible';el.style.pointerEvents=esconderAlmoco?'none':'auto';}
@@ -1033,7 +1034,7 @@ window.renderHistorico=async function(){
       const isDom=new Date(date+'T12:00:00').getDay()===0;
       const isMeioPeriodoFunc = f.id==='F06'; // Eveline: só entrada e saída
       const isFolgaComp = folgasCompensarCache.has(date);
-      const complete=(isSab||isDom||isMeioPeriodoFunc)?rec.entrada&&rec.saida:rec.entrada&&rec.saida_almoco&&rec.retorno_almoco&&rec.saida;
+      const complete=((isSab&&date<'2026-12-16')||isDom||isMeioPeriodoFunc)?rec.entrada&&rec.saida:rec.entrada&&rec.saida_almoco&&rec.retorno_almoco&&rec.saida;
       let statusStr='';
       if(rec._compensacao)statusStr='Compensação';
       else if(isFolgaComp&&!rec.entrada)statusStr='FolgaCompensar';
@@ -1984,7 +1985,7 @@ function buildRows(empId, allData, month){
       const isFolgaComp=folgasCompensarCache.has(date);
       const horas=calcHoras(rec),saldoMin=saldoDiaTol(date,rec,f.id),saldo=saldoMin/60;
       const isMeioPeriodoFunc=f.id==='F06';
-      const isSabBuild=new Date(date+'T12:00:00').getDay()===6;
+      const isSabBuild=new Date(date+'T12:00:00').getDay()===6 && date<'2026-12-16';
 
       // folga a compensar sem registro — não é falta, gera saldo negativo
       if(isFolgaComp && !rec.entrada){
