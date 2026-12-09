@@ -137,6 +137,7 @@ tr:hover td{background:var(--surface2);}
     <button class="nav-tab" onclick="showView('registrar',this)">Registrar</button>
     <button class="nav-tab" onclick="showView('monitor',this)">Hoje</button>
     <button class="nav-tab" onclick="showView('historico',this)">Histórico</button>
+    <button class="nav-tab" onclick="showView('atividade',this)">Atividade</button>
     <button class="nav-tab" onclick="showView('lancamento',this)">Lançamento</button>
     <button class="nav-tab" onclick="askPassword()">Dashboard</button>
     <button class="nav-tab" onclick="askPassword('extras')">Hora Extra</button>
@@ -232,6 +233,16 @@ tr:hover td{background:var(--surface2);}
 </div>
 
 <!-- LANÇAMENTO MANUAL -->
+<div class="view" id="view-atividade">
+  <div class="section-title">Atividade recente</div>
+  <div class="section-sub">Tudo que foi lançado ou alterado, mais recente primeiro. Clique em "Desfazer" para remover um registro.</div>
+  <div class="month-row">
+    <select id="atividade-emp" onchange="renderAtividade()"><option value="">Todos os funcionários</option></select>
+    <button onclick="renderAtividade()" style="background:#E8302F;border:none;border-radius:var(--radius-sm);padding:9px 16px;color:#fff;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;">↻ Atualizar</button>
+  </div>
+  <div id="atividade-content"><div class="loading">Carregando...</div></div>
+</div>
+
 <div class="view" id="view-lancamento">
   <div class="section-title">Lançamento Manual</div>
   <div class="section-sub">Escolha o que aconteceu e o sistema abre o campo certo.</div>
@@ -521,7 +532,7 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
 // ── AUTO-ATUALIZACAO: sempre carrega a versao mais nova (contorna o cache do GitHub Pages) ──
-const APP_VERSION = 'v2026-12-08-32'; // muda a cada versao publicada
+const APP_VERSION = 'v2026-12-09-33'; // muda a cada versao publicada
 (async function verificarVersao(){
   try{
     if(location.search.indexOf('v=') >= 0) return; // ja veio numa URL sem cache
@@ -686,8 +697,8 @@ function initSelects(){
 
   FUNCIONARIOS.forEach(f=>{
     const desligado=estaDesligado(f.id);
-    ['emp-select','hist-emp-select','lanc-emp','dash-exp-emp','afast-func','comp-func','lote-emp'].forEach(id=>{
-      if(desligado && id!=='hist-emp-select' && id!=='dash-exp-emp') return;
+    ['emp-select','hist-emp-select','lanc-emp','dash-exp-emp','afast-func','comp-func','lote-emp','atividade-emp'].forEach(id=>{
+      if(desligado && id!=='hist-emp-select' && id!=='dash-exp-emp' && id!=='atividade-emp') return;
       const el=document.getElementById(id);if(!el)return;
       const o=document.createElement('option');o.value=f.id;o.textContent=desligado?(f.nome+' (desligada)'):f.nome;el.appendChild(o);
     });
@@ -860,6 +871,42 @@ window.salvarFolgaSemana=async function(){
   }catch(e){ al.innerHTML='<div class="alert-box alert-red">Erro ao salvar: '+(e.message||e)+'</div>'; }
 };
 
+window.renderAtividade=async function(){
+  const cont=document.getElementById('atividade-content');
+  if(!cont)return;
+  cont.innerHTML='<div class="loading">Carregando...</div>';
+  const filtro=document.getElementById('atividade-emp')?document.getElementById('atividade-emp').value:'';
+  const nomeDe=(id)=>{const f=FUNCIONARIOS.find(x=>x.id===id);return f?f.nome:id;};
+  const itens=[];
+  try{ const s=await getDocs(collection(db,'afastamentos')); s.forEach(d=>{const a=d.data();itens.push({data:a.inicio,emp:a.empId,tipo:a.tipo||'Afastamento',detalhe:(a.inicio===a.fim?'':('até '+formatDate(a.fim))),col:'afastamentos',id:d.id});}); }catch(e){}
+  try{ const s=await getDocs(collection(db,'compensacoes')); s.forEach(d=>{const c=d.data();itens.push({data:c.data,emp:c.empId,tipo:'Compensação',detalhe:((c.minutos>=0?'+':'')+minToHHMM(c.minutos))+(c.obs?(' · '+c.obs):''),col:'compensacoes',id:d.id});}); }catch(e){}
+  try{ const s=await getDocs(collection(db,'servicos_extra')); s.forEach(d=>{const x=d.data();if(!x.data)return;itens.push({data:x.data,emp:x.empId,tipo:'Hora extra',detalhe:(x.inicio||'')+'–'+(x.fim||'')+(x.descricao?(' · '+x.descricao):''),col:'servicos_extra',id:d.id});}); }catch(e){}
+  try{ const s=await getDocs(collection(db,'faltas_baixadas')); s.forEach(d=>{const b=d.data();itens.push({data:b.data,emp:b.empId,tipo:'Falta baixada',detalhe:'',col:'faltas_baixadas',id:d.id});}); }catch(e){}
+  try{ const s=await getDocs(collection(db,'feriados')); s.forEach(d=>{const x=d.data();itens.push({data:d.id,emp:'',tipo:(x.tipo==='compensar'?'Folga a compensar':'Feriado/Folga'),detalhe:(x.descricao||'')+(x.periodo==='meio'?' (meio período)':''),col:'feriados',id:d.id});}); }catch(e){}
+  try{ const s=await getDocs(collection(db,'ponto')); s.forEach(d=>{const r=d.data();if(!r._editado)return;const p=d.id.split('_');itens.push({data:p[1],emp:p[0],tipo:'Ponto lançado',detalhe:(r._motivo||'lançamento manual'),col:'ponto',id:d.id});}); }catch(e){}
+  let lista=itens.filter(i=>!filtro||i.emp===filtro);
+  lista.sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+  lista=lista.slice(0,80);
+  if(!lista.length){ cont.innerHTML='<div style="color:var(--text2);font-size:13px;">Nenhuma atividade encontrada.</div>'; return; }
+  cont.innerHTML=lista.map(i=>{
+    const nome=i.emp?nomeDe(i.emp):'(geral)';
+    return '<div style="display:flex;align-items:center;gap:12px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px 16px;margin-bottom:10px;">'
+      +'<div style="min-width:0;flex:1;"><div style="font-size:14px;color:var(--text);font-weight:600;">'+i.tipo+' <span style="font-weight:400;color:var(--text2);">· '+nome+'</span></div>'
+      +'<div style="font-size:12px;color:var(--text2);margin-top:2px;">'+(i.data?formatDate(i.data):'')+(i.detalhe?(' — '+i.detalhe):'')+'</div></div>'
+      +'<button onclick="removerAtividade(\''+i.col+'\',\''+i.id+'\')" style="background:transparent;border:1px solid #E8302F55;color:#E8302F;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px;white-space:nowrap;">Desfazer</button>'
+    +'</div>';
+  }).join('');
+};
+window.removerAtividade=async function(col,id){
+  if(!confirm('Desfazer esta ação? O registro será removido.'))return;
+  try{
+    await deleteDoc(doc(db,col,id));
+    await Promise.all([loadFeriados(),loadAfastamentos(),loadCompensacoes()]);
+    renderAtividade();
+    if(typeof renderGeral==='function') renderGeral();
+  }catch(e){ alert('Erro ao desfazer: '+(e.message||e)); }
+};
+
 window.showView=function(name,btn){
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
@@ -867,6 +914,7 @@ window.showView=function(name,btn){
   if(btn)btn.classList.add('active');
   if(name==='geral')renderGeral();
   if(name==='historico')renderHistorico();
+  if(name==='atividade')renderAtividade();
   if(name==='dashboard')renderDashboard();
   if(name==='monitor'){Promise.all([loadFeriados(),loadAfastamentos()]).then(renderMonitor);}
   if(name==='lancamento'){voltarGuia();loadFeriados().then(renderFeriados);loadAfastamentos().then(renderAfastamentos);loadCompensacoes().then(renderCompensacoes);}
