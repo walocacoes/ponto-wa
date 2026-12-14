@@ -532,7 +532,7 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
 // ── AUTO-ATUALIZACAO: sempre carrega a versao mais nova (contorna o cache do GitHub Pages) ──
-const APP_VERSION = 'v2026-12-09-33'; // muda a cada versao publicada
+const APP_VERSION = 'v2026-12-14-34'; // muda a cada versao publicada
 (async function verificarVersao(){
   try{
     if(location.search.indexOf('v=') >= 0) return; // ja veio numa URL sem cache
@@ -1459,6 +1459,7 @@ const FIM_FUNC = {
   'F03': '2026-12-02', // Alessandro (desligado)
   'F06': '2026-09-19', // Eveline (desligada)
   'F08': '2026-11-13', // Nayara (desligada)
+  'F10': '2026-12-12', // Valdivino (abandono de cargo)
 };
 // funcionário desligado (só aparece no histórico e na exportação de PDF, some das telas operacionais)
 function estaDesligado(empId){ return typeof FIM_FUNC!=='undefined' && FIM_FUNC[empId] && todayStr() > FIM_FUNC[empId]; }
